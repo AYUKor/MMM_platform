@@ -35,6 +35,7 @@ from .forecast_geo_availability import (
 )
 from .io import ensure_dir, project_root, resolve_path, write_json
 from .model_package_reader import ModelPackage
+from .serving_semantics import CHANNEL_DISPLAY_NAMES
 
 
 class CampaignPlanError(ValueError):
@@ -1070,6 +1071,11 @@ def normalize_campaign_rows(
     """Normalize business campaign rows to a standard schema."""
     normalized: list[dict[str, Any]] = []
     issues: list[dict[str, Any]] = []
+    channel_names = {
+        _normalize_name(name): canonical
+        for canonical, display in CHANNEL_DISPLAY_NAMES.items()
+        for name in (canonical, display)
+    }
     for idx, raw in enumerate(raw_rows, start=1):
         row = _canonicalize_row(raw)
         campaign_name = _clean_text(row.get("campaign_name")) or "unknown_campaign"
@@ -1089,6 +1095,7 @@ def normalize_campaign_rows(
             geo_resolution = resolve_geo_alias(raw_geo, geo_aliases)
         geo = geo_resolution["geo_model_name"]
         channel = _clean_text(row.get("channel"))
+        channel = channel_names.get(_normalize_name(channel), channel)
         budget = _parse_money(row.get("budget_rub"))
         dt = _parse_date(row.get("date"))
         start = _parse_date(row.get("start_date"))

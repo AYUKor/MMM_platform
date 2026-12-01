@@ -377,6 +377,37 @@ def _result_payload() -> dict:
 
 
 class BusinessSemanticsV2Test(unittest.TestCase):
+    def test_unsupported_national_tv_is_shown_without_allowing_a_job(self) -> None:
+        validation = _validation_payload()
+        validation["status"]["code"] = "invalid"
+        validation["job_creation_allowed"] = False
+        validation["warnings"] = []
+        validation["campaigns"][0]["channels"] = ["Нац_ТВ"]
+        validation["campaigns"][0]["geographies"] = ["МОСКВА", "САНКТ-ПЕТЕРБУРГ"]
+        validation["preview"]["budget_by_geo"] = [
+            {"geo": geo, "total_budget_rub": REQUESTED_BUDGET / 2}
+            for geo in ["МОСКВА", "САНКТ-ПЕТЕРБУРГ"]
+        ]
+        validation["blocking_errors"] = [{
+            "code": "UNSUPPORTED_MODEL_CELLS",
+            "severity": "blocking",
+            "scope": "cell",
+            "what": "Канал Нац_ТВ недоступен для ТСХ/Онлайн.",
+            "affected_cells": [
+                {"segment": "ТСХ/Онлайн", "geo": geo,
+                 "channel": "Нац_ТВ", "target": "turnover_per_user"}
+                for geo in ["МОСКВА", "САНКТ-ПЕТЕРБУРГ"]
+            ],
+        }]
+        payload = build_validation_result_v2(validation)
+        _schema_valid(load_validation_result_v2_schema(), payload)
+        self.assertFalse(payload["job_creation_allowed"])
+        limitation = payload["model_limitations"][0]
+        self.assertTrue(limitation["blocks_calculation"])
+        self.assertEqual(limitation["channel_display_name"], "Национальное ТВ")
+        self.assertEqual(limitation["affected_geos_n"], 2)
+        self.assertIn("Национальное ТВ", limitation["what"])
+
     def test_mixed_overlap_warning_is_rendered_only_in_federal_projection(self) -> None:
         warning_text = (
             "В плане одновременно указаны федеральный бюджет и отдельные "
