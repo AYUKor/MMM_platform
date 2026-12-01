@@ -21,9 +21,40 @@ from mmm_core.federal_geo_allocator import (  # noqa: E402
 )
 from services.geo_catalog import load_canonical_geo_catalog  # noqa: E402
 from services.media_plan_dictionary import build_media_plan_dictionary  # noqa: E402
+from mmm_core.campaign_plan import normalize_campaign_rows  # noqa: E402
+from mmm_core.serving_semantics import CHANNEL_DISPLAY_NAMES  # noqa: E402
 
 
 class MediaPlanDictionaryTest(unittest.TestCase):
+    def test_dictionary_labels_and_channel_codes_are_accepted_without_budget_changes(self) -> None:
+        for canonical, display in CHANNEL_DISPLAY_NAMES.items():
+            for label in (canonical, display, display.swapcase(), f"  {display}  "):
+                with self.subTest(label=label):
+                    rows, issues = normalize_campaign_rows([{
+                        "campaign_name": "РК Вкусы мира",
+                        "start_date": "2026-08-27",
+                        "end_date": "2026-09-02",
+                        "segment": "ТСХ/Онлайн",
+                        "geo": "МОСКВА",
+                        "channel": label,
+                        "budget_rub": 9965284,
+                    }])
+                    self.assertEqual(issues, [])
+                    self.assertEqual(rows[0]["channel"], canonical)
+                    self.assertEqual(rows[0]["budget_rub"], 9965284)
+                    self.assertEqual(rows[0]["segment"], "ТСХ/Онлайн")
+
+    def test_unknown_channel_is_not_guessed(self) -> None:
+        rows, _ = normalize_campaign_rows([{
+            "campaign_name": "Проверка",
+            "date": "2026-08-27",
+            "segment": "ТСХ/Онлайн",
+            "geo": "МОСКВА",
+            "channel": "Неизвестный канал",
+            "budget_rub": 100,
+        }])
+        self.assertEqual(rows[0]["channel"], "Неизвестный канал")
+
     def test_workbook_is_generated_from_context_and_canonical_catalog(self) -> None:
         catalog = load_canonical_geo_catalog()
         self.assertEqual(catalog.geographies_n, 281)
