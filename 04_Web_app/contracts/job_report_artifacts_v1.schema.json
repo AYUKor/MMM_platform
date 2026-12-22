@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://x5.example/contracts/job_report_artifacts_v1.schema.json",
+  "title": "Job Report Artifacts V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_name",
+    "schema_version",
+    "job_id",
+    "result_id",
+    "report"
+  ],
+  "properties": {
+    "contract_name": {
+      "const": "job_report_artifacts_v1"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "job_id": {
+      "$ref": "#/$defs/opaqueId"
+    },
+    "result_id": {
+      "$ref": "#/$defs/opaqueId"
+    },
+    "report": {
+      "$ref": "#/$defs/report"
+    }
+  },
+  "$defs": {
+    "opaqueId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*_[0-9a-f]{12,64}$"
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "display_text",
+        "generated_at_utc",
+        "artifact",
+        "sheets",
+        "working_media_plan"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ready",
+            "failed",
+            "unavailable"
+          ]
+        },
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generated_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "artifact": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/artifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sheets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sheet"
+          }
+        },
+        "working_media_plan": {
+          "$ref": "#/$defs/artifactAvailability"
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "display_name",
+        "media_type",
+        "size_bytes",
+        "sha256",
+        "download_path"
+      ],
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/opaqueId"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "download_path": {
+          "type": "string",
+          "pattern": "^/api/v1/artifacts/[a-z][a-z0-9_]*_[0-9a-f]{12,64}/download$"
+        }
+      }
+    },
+    "sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sheet_name",
+        "title",
+        "description"
+      ],
+      "properties": {
+        "sheet_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "artifactAvailability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "display_text",
+        "artifact"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ready",
+            "unavailable"
+          ]
+        },
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/artifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -79,7 +79,7 @@ function createContractFetch(options: { reportPayload?: unknown } = {}) {
     void _init;
     const url = requestUrl(input);
     if (url.pathname === `/api/v1/jobs/${TEST_JOB_ID}/result-view-v2`) return jsonResponse(result);
-    if (url.pathname === `/api/v1/jobs/${TEST_JOB_ID}/result-view`) return jsonResponse(reportPayload);
+    if (url.pathname === `/api/v1/jobs/${TEST_JOB_ID}/report-artifacts`) return jsonResponse(reportPayload);
     if (url.pathname === `/api/v1/jobs/${TEST_JOB_ID}/media-plan-v2`) {
       const scenarioId = (url.searchParams.get("scenario_id") ?? "S01") as ScenarioId;
       return jsonResponse(buildScenarioMediaPlanV2(scenarioId, {
@@ -154,7 +154,7 @@ describe("ResultOverviewPage v2 orchestration", () => {
 
     const result = buildJobResultViewV2();
     await screen.findByRole("heading", { name: result.campaign.campaign_name });
-    expect(fetchMock.mock.calls.some(([input]) => requestUrl(input).pathname.endsWith("/result-view"))).toBe(false);
+    expect(fetchMock.mock.calls.some(([input]) => requestUrl(input).pathname.endsWith("/report-artifacts"))).toBe(false);
 
     fireEvent.click(screen.getByRole("tab", { name: "Отчет" }));
     expect(await screen.findByRole("heading", { name: "Отчет готов" })).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("ResultOverviewPage v2 orchestration", () => {
     expect(screen.queryByText("КОНФЛИКТУЮЩАЯ КАМПАНИЯ ИЗ V1")).not.toBeInTheDocument();
     expect(screen.queryByText("999 999 999 999")).not.toBeInTheDocument();
 
-    const reportCall = fetchMock.mock.calls.find(([input]) => requestUrl(input).pathname.endsWith("/result-view"));
+    const reportCall = fetchMock.mock.calls.find(([input]) => requestUrl(input).pathname.endsWith("/report-artifacts"));
     expect(reportCall).toBeDefined();
     expect(reportCall?.[1]).toMatchObject({ credentials: "include" });
   });

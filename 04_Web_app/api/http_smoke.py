@@ -103,6 +103,7 @@ from services.job_result_view import (  # noqa: E402
     SCENARIO_IDS,
     UnsupportedMediaPlanQuery,
     build_job_result_view,
+    build_job_report_artifacts,
     build_scenario_media_plan,
 )
 from services.business_semantics_v2 import (  # noqa: E402
@@ -157,7 +158,7 @@ API_VERSION = "v1"
 SERVER_VERSION = "0.8.0"
 MAX_JSON_BYTES = 2 * 1024 * 1024
 _JOB_PATH_RE = re.compile(
-    r"^/api/v1/jobs/(?P<job_id>[a-z][a-z0-9_]*_[0-9a-f]{12,64})(?:/(?P<resource>progress|progress-view|errors|result|overview|result-view|result-view-v2|media-plan|media-plan-v2|cancel))?$"
+    r"^/api/v1/jobs/(?P<job_id>[a-z][a-z0-9_]*_[0-9a-f]{12,64})(?:/(?P<resource>progress|progress-view|errors|result|overview|result-view|result-view-v2|report-artifacts|media-plan|media-plan-v2|cancel))?$"
 )
 _ARTIFACT_PATH_RE = re.compile(
     r"^/api/v1/artifacts/(?P<artifact_id>[a-z][a-z0-9_]*_[0-9a-f]{12,64})/download$"
@@ -185,6 +186,7 @@ _CONTRACT_SCHEMA_FILES = {
     "product-api-v1": WEB_APP_DIR / "contracts" / "product_api_v1.schema.json",
     "job-progress-view-v1": WEB_APP_DIR / "contracts" / "job_progress_view_v1.schema.json",
     "job-result-view-v1": WEB_APP_DIR / "contracts" / "job_result_view_v1.schema.json",
+    "job-report-artifacts-v1": WEB_APP_DIR / "contracts" / "job_report_artifacts_v1.schema.json",
     "scenario-media-plan-v1": WEB_APP_DIR / "contracts" / "scenario_media_plan_v1.schema.json",
     "mmm-fact-catalog-v1": WEB_APP_DIR / "contracts" / "mmm_fact_catalog_v1.schema.json",
     "workspace-home-v1": WEB_APP_DIR / "contracts" / "workspace_home_v1.schema.json",
@@ -1549,6 +1551,18 @@ class HttpSmokeApplication:
             ),
         )
 
+    def report_artifacts(self, job_id: str) -> dict[str, Any]:
+        """Метаданные готовых файлов без проекции сценариев."""
+        return build_job_report_artifacts(
+            job_id=job_id,
+            job=self.state.read_job(job_id),
+            result=self.state.read_resource(job_id, "result"),
+            overview=self.state.read_resource(job_id, "overview"),
+            artifact_resolver=lambda artifact_id: self.state.resolve_artifact(
+                artifact_id, self.settings.runtime_root,
+            ),
+        )
+
     def result_view_v2(self, job_id: str) -> dict[str, Any]:
         """Build the turnover-only browser result with explicit budget semantics."""
 
@@ -1744,7 +1758,7 @@ def _required_permission(method: str, path: str) -> str | None:
             return "report.download"
         job = _JOB_PATH_RE.fullmatch(path)
         if job:
-            if job.group("resource") in {"result", "overview", "result-view", "result-view-v2", "media-plan", "media-plan-v2"}:
+            if job.group("resource") in {"result", "overview", "result-view", "result-view-v2", "report-artifacts", "media-plan", "media-plan-v2"}:
                 return "result.read"
             return "calculation.read"
     return "workspace.read"
@@ -3091,7 +3105,7 @@ def make_handler(application: HttpSmokeApplication) -> type[BaseHTTPRequestHandl
             if match:
                 job_id = match.group("job_id")
                 resource = match.group("resource")
-                if resource in {"result-view", "result-view-v2", "media-plan", "media-plan-v2"}:
+                if resource in {"result-view", "result-view-v2", "report-artifacts", "media-plan", "media-plan-v2"}:
                     try:
                         application.state.read_job(job_id)
                     except FileNotFoundError:
@@ -3101,7 +3115,7 @@ def make_handler(application: HttpSmokeApplication) -> type[BaseHTTPRequestHandl
                             "Расчет не найден.",
                         )
                         return
-                    if resource in {"result-view", "result-view-v2"} and request_url.query:
+                    if resource in {"result-view", "result-view-v2", "report-artifacts"} and request_url.query:
                         self._error(
                             HTTPStatus.BAD_REQUEST,
                             "INVALID_QUERY",
@@ -3113,6 +3127,8 @@ def make_handler(application: HttpSmokeApplication) -> type[BaseHTTPRequestHandl
                             payload = application.result_view(job_id)
                         elif resource == "result-view-v2":
                             payload = application.result_view_v2(job_id)
+                        elif resource == "report-artifacts":
+                            payload = application.report_artifacts(job_id)
                         else:
                             (
                                 scenario_id,

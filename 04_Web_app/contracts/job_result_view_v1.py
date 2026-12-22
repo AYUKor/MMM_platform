@@ -177,6 +177,42 @@ def _validate_budget_comparison(row: Mapping[str, Any], field_name: str) -> None
             raise JobResultViewContractError(f"{field_name}.delta_pct does not reconcile")
 
 
+def _validate_report(report: Any) -> None:
+    if not isinstance(report, Mapping) or report.get("status") not in {"ready", "failed", "unavailable"}:
+        raise JobResultViewContractError("Unknown report status")
+    artifact = report.get("artifact")
+    if report.get("status") == "ready" and not isinstance(artifact, Mapping):
+        raise JobResultViewContractError("Ready report requires an artifact")
+    if report.get("status") != "ready" and (
+        artifact is not None or report.get("sheets") not in ([], ())
+    ):
+        raise JobResultViewContractError("Unavailable or failed report must not expose artifacts or sheets")
+    if isinstance(artifact, Mapping):
+        expected_path = f"/api/v1/artifacts/{artifact.get('artifact_id')}/download"
+        if artifact.get("download_path") != expected_path:
+            raise JobResultViewContractError("Report download path is not canonical")
+    working = report.get("working_media_plan") or {}
+    working_artifact = working.get("artifact")
+    if working.get("status") == "ready" and not isinstance(working_artifact, Mapping):
+        raise JobResultViewContractError("Ready working media plan requires an artifact")
+    if working.get("status") == "unavailable" and working_artifact is not None:
+        raise JobResultViewContractError("Unavailable working media plan must not expose an artifact")
+
+
+def validate_job_report_artifacts_payload(payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Проверка метаданных отчёта без проверки выбора сценариев."""
+    expected = {"contract_name", "schema_version", "job_id", "result_id", "report"}
+    if set(payload) != expected or payload.get("contract_name") != "job_report_artifacts_v1":
+        raise JobResultViewContractError("Unsupported report artifacts contract")
+    if payload.get("schema_version") != SCHEMA_VERSION:
+        raise JobResultViewContractError("Unsupported report artifacts schema version")
+    _opaque_id(payload.get("job_id"), "job_id")
+    _opaque_id(payload.get("result_id"), "result_id")
+    _validate_report(payload.get("report"))
+    _reject_paths(payload)
+    return payload
+
+
 def validate_job_result_view_payload(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     """Validate and return one browser-safe result-view payload."""
 
@@ -296,27 +332,7 @@ def validate_job_result_view_payload(payload: Mapping[str, Any]) -> Mapping[str,
     if any(row.get("score") is not None for row in components):
         raise JobResultViewContractError("Reliability component scores are not approved")
 
-    report = payload.get("report")
-    if not isinstance(report, Mapping) or report.get("status") not in {"ready", "failed", "unavailable"}:
-        raise JobResultViewContractError("Unknown report status")
-    artifact = report.get("artifact")
-    if report.get("status") == "ready" and not isinstance(artifact, Mapping):
-        raise JobResultViewContractError("Ready report requires an artifact")
-    if report.get("status") != "ready" and (
-        artifact is not None or report.get("sheets") not in ([], ())
-    ):
-        raise JobResultViewContractError("Unavailable or failed report must not expose artifacts or sheets")
-    if isinstance(artifact, Mapping):
-        expected_path = f"/api/v1/artifacts/{artifact.get('artifact_id')}/download"
-        if artifact.get("download_path") != expected_path:
-            raise JobResultViewContractError("Report download path is not canonical")
-    working = report.get("working_media_plan") or {}
-    working_artifact = working.get("artifact")
-    if working.get("status") == "ready" and not isinstance(working_artifact, Mapping):
-        raise JobResultViewContractError("Ready working media plan requires an artifact")
-    if working.get("status") == "unavailable" and working_artifact is not None:
-        raise JobResultViewContractError("Unavailable working media plan must not expose an artifact")
-
+    _validate_report(payload.get("report"))
     warnings = payload.get("warnings")
     if not isinstance(warnings, list):
         raise JobResultViewContractError("warnings must be an array")

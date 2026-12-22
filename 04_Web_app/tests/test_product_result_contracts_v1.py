@@ -31,6 +31,7 @@ from services.job_result_view import (  # noqa: E402
     ResultProjectionStateError,
     UnsupportedMediaPlanQuery,
     build_job_result_view,
+    build_job_report_artifacts,
     build_scenario_media_plan,
 )
 
@@ -247,6 +248,36 @@ class SyntheticEvidence:
 
 
 class ProductResultContractsV1Test(unittest.TestCase):
+    def _report_artifacts(self) -> dict:
+        return build_job_report_artifacts(
+            job_id=self.evidence.job_id, job=self.evidence.job,
+            result=self.evidence.result, overview=self.evidence.overview,
+            artifact_resolver=self.evidence.resolve,
+        )
+
+    def test_report_is_independent_of_unrepresented_best_safe_candidate(self) -> None:
+        self.evidence.campaign["scenario6"]["best_safe"]["candidate_id"] = _opaque_id(
+            "candidate", self.evidence.raw_candidate,
+        )
+        with self.assertRaisesRegex(JobResultViewContractError, "Best-safe scenario is inconsistent"):
+            self.evidence.result_view()
+        payload = self._report_artifacts()
+        self.assertEqual(payload["report"]["status"], "ready")
+        self.assertNotIn("recommendation", payload)
+        schema = json.loads((WEB_APP_DIR / "contracts/job_report_artifacts_v1.schema.json").read_text())
+        self._schema_valid(payload, schema)
+
+    def test_report_still_rejects_corrupted_workbook(self) -> None:
+        artifact = next(row for row in self.evidence.overview["artifacts"] if row["kind"] == "marketer_report_xlsx")
+        self.evidence.paths[artifact["artifact_id"]].write_bytes(b"corrupt")
+        with self.assertRaises(ResultProjectionStateError):
+            self._report_artifacts()
+
+    def test_report_still_checks_job_and_result_binding(self) -> None:
+        self.evidence.job["result_id"] = "result_ffffffffffff"
+        with self.assertRaises(ResultProjectionStateError):
+            self._report_artifacts()
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.evidence = SyntheticEvidence(Path(self.temporary.name))

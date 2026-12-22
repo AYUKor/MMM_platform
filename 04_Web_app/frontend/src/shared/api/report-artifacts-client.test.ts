@@ -71,6 +71,13 @@ afterEach(() => {
 });
 
 describe("report artifact parser", () => {
+  it("accepts the dedicated contract without any scenario projection", () => {
+    const narrow = {
+      contract_name: "job_report_artifacts_v1", schema_version: "1.0.0",
+      job_id: JOB_ID, result_id: RESULT_ID, report: payload().report,
+    };
+    expect(parseJobReportArtifacts(narrow, JOB_ID, RESULT_ID).status).toBe("ready");
+  });
   it("projects only report metadata and drops every legacy semantic field", () => {
     const parsed = parseJobReportArtifacts(payload(), JOB_ID, RESULT_ID);
 
@@ -219,14 +226,14 @@ describe("report artifact download URL", () => {
 });
 
 describe("report artifact getter", () => {
-  it("uses the narrow v1 view path with a credentialed request", async () => {
+  it("uses the dedicated report path with a credentialed request", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(payload()));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getJobReportArtifacts(JOB_ID, RESULT_ID, undefined, API_BASE_URL))
       .resolves.toMatchObject({ status: "ready" });
     expect(fetchMock).toHaveBeenCalledWith(
-      `${API_BASE_URL}/api/v1/jobs/${JOB_ID}/result-view`,
+      `${API_BASE_URL}/api/v1/jobs/${JOB_ID}/report-artifacts`,
       {
         credentials: "include",
         headers: { Accept: "application/json" },
