@@ -622,6 +622,18 @@
         }
       }
     },
+    "/api/v1/jobs/{job_id}/report-artifacts": {
+      "get": {
+        "operationId": "getJobReportArtifacts",
+        "parameters": [{"$ref": "#/components/parameters/JobId"}],
+        "responses": {
+          "200": {"description": "Hash-checked report metadata independent of scenario projection", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/JobReportArtifacts"}}}},
+          "404": {"$ref": "#/components/responses/ApiError"},
+          "409": {"$ref": "#/components/responses/ApiError"},
+          "503": {"$ref": "#/components/responses/ApiError"}
+        }
+      }
+    },
     "/api/v1/jobs/{job_id}/result-view": {
       "get": {
         "operationId": "getJobResultView",
@@ -797,6 +809,7 @@
       "JobList": {"$ref": "./contracts/product-api-v1.json#/$defs/jobList"},
       "JobProgressView": {"$ref": "./contracts/job-progress-view-v1.json"},
       "JobResultView": {"$ref": "./contracts/job-result-view-v1.json"},
+      "JobReportArtifacts": {"$ref": "/api/v1/contracts/job-report-artifacts-v1.json"},
       "JobResultViewV2": {"$ref": "/api/v1/contracts/job-result-view-v2.json"},
       "ValidationResultV2": {"$ref": "/api/v1/contracts/validation-result-v2.json"},
       "ModelPassportV2": {"$ref": "/api/v1/contracts/model-passport-v2.json"},

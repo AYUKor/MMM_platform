@@ -133,6 +133,23 @@ class _FailingRunner:
 
 
 class HttpSmokeV1Test(unittest.TestCase):
+    def test_report_artifacts_route_does_not_call_legacy_view(self) -> None:
+        from api.http_smoke import _required_permission
+        self.application.state.create_job(self.job, "a" * 64)
+        route = f"/api/v1/jobs/{self.job.job_id}/report-artifacts"
+        self.assertEqual(_required_permission("GET", route), "result.read")
+        expected = {"contract_name": "job_report_artifacts_v1", "schema_version": "1.0.0"}
+        with patch.object(self.application, "report_artifacts", return_value=expected), patch.object(
+            self.application, "result_view", side_effect=AssertionError("Legacy view must not be used"),
+        ):
+            status, payload, _ = self._request("GET", route)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, expected)
+        status, _, _ = self._request("GET", route + "?unknown=1")
+        self.assertEqual(status, 400)
+        status, _, _ = self._request("GET", "/api/v1/jobs/job_aaaaaaaaaaaa/report-artifacts")
+        self.assertEqual(status, 404)
+
     def test_validation_view_serves_multiple_federal_channels_and_guards_audit(self) -> None:
         validation = _validation_payload()
         validation["validation_id"] = self.validation.validation_id
@@ -650,6 +667,7 @@ class HttpSmokeV1Test(unittest.TestCase):
         self.assertIn("/api/v1/auth/register", openapi["paths"])
         self.assertIn("/api/v1/jobs/{job_id}/progress-view", openapi["paths"])
         self.assertIn("/api/v1/jobs/{job_id}/result-view", openapi["paths"])
+        self.assertIn("/api/v1/jobs/{job_id}/report-artifacts", openapi["paths"])
         self.assertIn("/api/v1/jobs/{job_id}/result-view-v2", openapi["paths"])
         self.assertIn("/api/v1/jobs/{job_id}/media-plan", openapi["paths"])
         self.assertIn("/api/v1/jobs/{job_id}/media-plan-v2", openapi["paths"])
@@ -673,6 +691,7 @@ class HttpSmokeV1Test(unittest.TestCase):
             "product-api-v1",
             "job-progress-view-v1",
             "job-result-view-v1",
+            "job-report-artifacts-v1",
             "job-result-view-v2",
             "validation-result-v2",
             "model-passport-v2",
@@ -697,6 +716,7 @@ class HttpSmokeV1Test(unittest.TestCase):
             self.assertIn("$schema", schema)
         for schema_name in (
             "JobResultViewV2",
+            "JobReportArtifacts",
             "ValidationResultV2",
             "ModelPassportV2",
             "ModelOverviewV2",

@@ -18,7 +18,10 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from contracts.job_result_view_v1 import validate_job_result_view_payload
+from contracts.job_result_view_v1 import (
+    validate_job_report_artifacts_payload,
+    validate_job_result_view_payload,
+)
 from contracts.scenario_media_plan_v1 import validate_scenario_media_plan_payload
 
 
@@ -982,6 +985,27 @@ def _best_raw_block(
         "blocking_cells_status": "available" if blocking_cells else "unavailable",
         "blocking_cells": blocking_cells,
     }
+
+
+def build_job_report_artifacts(
+    *,
+    job_id: str,
+    job: Mapping[str, Any],
+    result: Mapping[str, Any],
+    overview: Mapping[str, Any],
+    artifact_resolver: ArtifactResolver,
+) -> dict[str, Any]:
+    """Выдать проверенный отчёт независимо от маркировки сценариев."""
+    _validate_sources(job_id, job, result, overview)
+    payload = {
+        "contract_name": "job_report_artifacts_v1",
+        "schema_version": "1.0.0",
+        "job_id": job_id,
+        "result_id": result["result_id"],
+        "report": _report(_Evidence(overview, artifact_resolver)),
+    }
+    validate_job_report_artifacts_payload(payload)
+    return payload
 
 
 def build_job_result_view(

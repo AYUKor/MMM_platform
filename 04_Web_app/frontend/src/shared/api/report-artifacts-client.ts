@@ -190,7 +190,7 @@ export function parseJobReportArtifacts(
   expectedResultId: string,
 ): JobReportArtifacts {
   if (!JOB_ID_RE.test(expectedJobId) || !RESULT_ID_RE.test(expectedResultId) || !isRecord(value) ||
-    value.contract_name !== "job_result_view_v1" || value.schema_version !== "1.0.0" ||
+    (value.contract_name !== "job_report_artifacts_v1" && value.contract_name !== "job_result_view_v1") || value.schema_version !== "1.0.0" ||
     value.job_id !== expectedJobId || value.result_id !== expectedResultId || !isRecord(value.report) ||
     !hasExactKeys(value.report, REPORT_KEYS)) fail();
 
@@ -258,7 +258,7 @@ export async function getJobReportArtifacts(
   if (!JOB_ID_RE.test(jobId) || !RESULT_ID_RE.test(expectedResultId)) fail();
   let endpoint: string;
   try {
-    endpoint = apiUrl(`/api/v1/jobs/${jobId}/result-view`, baseUrl);
+    endpoint = apiUrl(`/api/v1/jobs/${jobId}/report-artifacts`, baseUrl);
   } catch (error) {
     if (error instanceof UnsupportedReportArtifactsContractError) throw error;
     fail();
